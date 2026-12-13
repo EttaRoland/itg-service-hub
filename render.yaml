@@ -1,0 +1,14 @@
+# Render "Blueprint": describes the free public demo. See docs/deployment.md.
+services:
+  - type: web
+    name: itg-service-hub
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: APP_MODE
+        value: demo
+      - key: AI_PROVIDER
+        value: mock
+      - key: ConnectionStrings__Default
+        sync: false   # you paste your Neon connection string in Render's dashboard

@@ -1,0 +1,24 @@
+# Deploys to Google Cloud Run when code reaches main. Needs the secrets listed in docs/deployment.md.
+name: Deploy
+on:
+  workflow_dispatch:
+
+env:
+  REGION: us-central1
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [ai-service, api, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with: { credentials_json: "${{ secrets.GCP_SA_KEY }}" }
+      - uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: itg-${{ matrix.service }}
+          region: ${{ env.REGION }}
+          source: ./${{ matrix.service }}
+          project_id: ${{ secrets.GCP_PROJECT_ID }}

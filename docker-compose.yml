@@ -1,0 +1,43 @@
+# Runs the whole app on your computer:  docker compose up --build
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: itghub
+      POSTGRES_USER: itg
+      POSTGRES_PASSWORD: itg_local_only   # local demo only, never reuse
+    volumes: [dbdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U itg -d itghub"]
+      interval: 3s
+      retries: 20
+
+  ai-service:
+    build: ./ai-service
+    environment:
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GCP_PROJECT: ${GCP_PROJECT:-}
+    ports: ["8000:8000"]
+
+  api:
+    build: ./api
+    depends_on:
+      db: { condition: service_healthy }
+      ai-service: { condition: service_started }
+    environment:
+      APP_MODE: ${APP_MODE:-local}
+      ConnectionStrings__Default: Host=db;Port=5432;Database=itghub;Username=itg;Password=itg_local_only
+      AiService__BaseUrl: http://ai-service:8000
+      Auth__Admins: ${AUTH_ADMINS:-}
+      Auth__Agents: ${AUTH_AGENTS:-}
+      Auth__GoogleClientId: ${GOOGLE_CLIENT_ID:-}
+    ports: ["5000:8080"]
+
+  frontend:
+    build: ./frontend
+    depends_on: [api]
+    ports: ["3000:80"]
+
+volumes:
+  dbdata:
