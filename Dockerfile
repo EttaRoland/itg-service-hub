@@ -24,6 +24,7 @@ COPY ai-service/app /ai/app
 COPY ai-service/prompts /ai/prompts
 COPY ai-service/kb /ai/kb
 COPY deploy/start.sh /start.sh
+RUN sed -i 's/\r$//' /start.sh
 ENV AI_PROVIDER=mock \
     AiService__BaseUrl=http://127.0.0.1:8000
-CMD ["/start.sh"]
+CMD ["sh", "/start.sh"]
