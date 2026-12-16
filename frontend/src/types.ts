@@ -17,6 +17,6 @@ export interface Ticket {
 }
 
 export interface ChatSource { title: string; file: string }
-export interface ChatAnswer { answer: string; sources: ChatSource[] }
+export interface ChatAnswer { answer: string; sources: ChatSource[]; provider?: string }
 export interface AuditEntry { id: string; atUtc: string; actor: string; action: string; ticketId?: string; details: string }
 export interface Session { email: string; role: Role }

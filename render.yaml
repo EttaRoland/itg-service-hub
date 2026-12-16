@@ -9,6 +9,10 @@ services:
       - key: APP_MODE
         value: demo
       - key: AI_PROVIDER
-        value: mock
+        value: gemini     # falls back to the mock automatically if Gemini fails or the daily limit is reached
+      - key: GEMINI_API_KEY
+        sync: false       # free key from aistudio.google.com (no card); paste it in Render's dashboard
+      - key: AI_DAILY_LIMIT
+        value: "150"
       - key: ConnectionStrings__Default
         sync: false   # you paste your Neon connection string in Render's dashboard

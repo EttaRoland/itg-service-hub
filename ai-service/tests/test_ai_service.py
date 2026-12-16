@@ -38,3 +38,61 @@ def test_chat_admits_when_it_does_not_know():
     body = client.post("/chat", json={"message": "What is the meaning of life"}).json()
     assert body["sources"] == []
     assert "ticket" in body["answer"].lower()
+
+
+# ---------- Gemini provider, tested with a fake client (no key, no internet) ----------
+from app.providers import DailyBudget, GeminiProvider, ResilientProvider
+from app.retrieval import KnowledgeBase
+from app.schemas import TriageRequest
+
+
+class _FakeResponse:
+    def __init__(self, text): self.text = text
+
+
+class _FakeModels:
+    def __init__(self, text=None, error=None): self.text, self.error, self.calls = text, error, 0
+
+    def generate_content(self, **kwargs):
+        self.calls += 1
+        if self.error:
+            raise self.error
+        return _FakeResponse(self.text)
+
+
+class _FakeClient:
+    def __init__(self, text=None, error=None): self.models = _FakeModels(text, error)
+
+
+_KB = KnowledgeBase("kb")
+_JSON = '{"category":"access","priority":"high","summary":"Cannot log in.","suggested_team":"Security"}'
+
+
+def test_gemini_triage_parses_json():
+    p = GeminiProvider(client=_FakeClient(text="```json\n" + _JSON + "\n```"))
+    assert p.triage(TriageRequest(title="Login", description="locked")).category == "access"
+
+
+def test_gemini_chat_marks_provider():
+    p = GeminiProvider(client=_FakeClient(text="Sign out and back in."))
+    r = p.chat("How do I reset my VPN?", _KB)
+    assert r.provider == "gemini" and r.sources
+
+
+def test_falls_back_to_mock_when_gemini_errors():
+    p = ResilientProvider(GeminiProvider(client=_FakeClient(error=RuntimeError("quota"))), DailyBudget(10))
+    assert p.chat("How do I reset my VPN?", _KB).provider == "mock"
+    assert p.triage(TriageRequest(title="Email is down", description="everyone")).priority == "critical"
+
+
+def test_falls_back_when_gemini_returns_garbage():
+    p = ResilientProvider(GeminiProvider(client=_FakeClient(text="not json")), DailyBudget(10))
+    assert p.triage(TriageRequest(title="Need access", description="permission")).category == "access"
+
+
+def test_daily_budget_stops_calls_to_gemini():
+    client = _FakeClient(text="ok")
+    p = ResilientProvider(GeminiProvider(client=client), DailyBudget(1))
+    p.chat("How do I reset my VPN?", _KB)
+    assert p.chat("How do I reset my VPN?", _KB).provider == "mock"
+    assert client.models.calls == 1

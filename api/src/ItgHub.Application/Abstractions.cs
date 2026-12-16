@@ -3,7 +3,7 @@ using ItgHub.Domain;
 namespace ItgHub.Application;
 
 public record TriageResult(TicketCategory Category, TicketPriority Priority, string Summary, string SuggestedTeam);
-public record ChatAnswer(string Answer, IReadOnlyList<ChatSource> Sources);
+public record ChatAnswer(string Answer, IReadOnlyList<ChatSource> Sources, string? Provider = null);
 public record ChatSource(string Title, string File);
 
 /// <summary>Talks to the AI service. Swappable: real HTTP client in production, fake in tests.</summary>

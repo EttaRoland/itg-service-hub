@@ -67,7 +67,7 @@ itg-service-hub/
 ### 2. AI-assisted development
 | Requirement | How | Status |
 |---|---|---|
-| Chatbot, content analysis | Chatbot searches the knowledge base then answers only from it (RAG). Triage analyses each ticket into validated JSON. | ✅ with mock · 🧪 with Gemini |
+| Chatbot, content analysis | Chatbot searches the knowledge base then answers only from it (RAG). Triage analyses each ticket into validated JSON. | ✅ mock · 🧪 Gemini (live demo; falls back to mock if the free quota is used) |
 | AI coding tools used safely | Rules in `docs/AI_USAGE.md` and the PR checklist. | ✅ |
 | Prompt engineering | Versioned prompt files in `ai-service/prompts/`; the model is told to treat user text as data. | ✅ |
 
@@ -124,6 +124,6 @@ The public demo runs as **one container** on Render's free plan, with its databa
 3. On Render, choose **New → Blueprint**, pick your repository, paste the connection string, and deploy.
 4. Put the resulting web address at the top of this README.
 
-The demo uses `APP_MODE=demo` (sample data, simulated sign-in, built-in mock AI, rate-limited). The first visit after a quiet period can take about a minute while the free host wakes up.
+The demo uses `APP_MODE=demo` (sample data, simulated sign-in, real Gemini on Google's free tier with automatic fallback to a built-in mock, rate-limited). The first visit after a quiet period can take about a minute while the free host wakes up.
 
 The cloud-ready setup (Google Cloud Run, Vertex AI, Google sign-in) is also included in the code and `docs/deployment.md` but is not running live, because it needs a paid-capable billing account.

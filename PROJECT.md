@@ -33,14 +33,14 @@ GET /me · GET /tickets?status&page&pageSize · GET /tickets/{id} · POST /ticke
 - Requesters see only their own tickets; staff see all; only staff change status; every create/status change writes an audit entry.
 - AI must never block ticket creation: failures return null/fallback.
 - Prompts are versioned files (`triage.v1.txt`); AI output is validated with pydantic; user text is treated as data.
-- `APP_MODE`: `cloud` (default, real Google sign-in) | `local` (laptop) | `demo` (public demo, fake data only). local/demo use demo headers X-Demo-User / X-Demo-Role. `AI_PROVIDER=mock|gemini`; the public demo always uses mock.
+- `APP_MODE`: `cloud` (default, real Google sign-in) | `local` (laptop) | `demo` (public demo, fake data only). local/demo use demo headers X-Demo-User / X-Demo-Role. `AI_PROVIDER=mock|gemini`; the public demo uses Gemini via a free AI Studio key (`GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_DAILY_LIMIT` default 150/day) and falls back to the mock on any error or when the limit is hit (`ResilientProvider` in `providers.py`). Chat replies carry `provider` (`gemini`/`mock`), shown in the UI.
 - AI-generated code must be read, tested and reviewed (docs/AI_USAGE.md).
 - Decisions are recorded as ADRs in `docs/adr/` (0001 separate services, 0002 EnsureCreated now/migrations later, 0003 mock+real behind interfaces, 0004 free single-container demo).
 
 ## Current status (honest)
 - Verified by running: Python AI service (6 pytest tests pass); frontend incl. demo banner (type-check, production build and 3 Vitest tests pass).
 - Written but NEVER compiled or run: the whole .NET API (including demo mode, sample data, rate limiter, static-file serving) and its 8 xUnit tests (no .NET SDK was available where it was written). Expect small compile or runtime fixes on first `dotnet test` / `docker compose up`.
-- Written but untested against real services: Gemini/Vertex AI provider, Google JWT validation, GitHub Actions workflows, all Docker images (incl. the single-container demo image), Docker Compose, render.yaml.
+- Written but untested against real services: Vertex AI mode (Gemini API-key mode is unit-tested with a fake client; first live test pending), Google JWT validation, GitHub Actions workflows, all Docker images (incl. the single-container demo image), Docker Compose, render.yaml.
 - Not built: Node worker, Pub/Sub, Firestore, IAP, Workspace integration, client SDK, Playwright, EF migrations, Google sign-in button, learning-log content.
 
 ## Suggested next steps

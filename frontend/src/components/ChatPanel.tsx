@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "../api";
 import { useStore } from "../store";
 
-interface Msg { from: "you" | "assistant"; text: string; sources?: string[] }
+interface Msg { from: "you" | "assistant"; text: string; sources?: string[]; provider?: string }
 
 export function ChatPanel() {
   const session = useStore((s) => s.session);
@@ -21,7 +21,7 @@ export function ChatPanel() {
     setBusy(true);
     try {
       const r = await api.chat(session, question);
-      setMsgs((m) => [...m, { from: "assistant", text: r.answer, sources: r.sources.map((s) => s.title) }]);
+      setMsgs((m) => [...m, { from: "assistant", text: r.answer, sources: r.sources.map((s) => s.title), provider: r.provider }]);
     } catch (err) {
       setMsgs((m) => [...m, { from: "assistant", text: (err as Error).message }]);
     } finally {
@@ -36,6 +36,7 @@ export function ChatPanel() {
           <div key={i} className={`msg ${m.from}`}>
             <p>{m.text}</p>
             {m.sources && m.sources.length > 0 && <small>From: {m.sources.join(", ")}</small>}
+            {m.provider && <small> · Answered by {m.provider === "gemini" ? "Gemini" : "built-in demo AI"}</small>}
           </div>
         ))}
       </div>

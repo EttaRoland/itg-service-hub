@@ -22,7 +22,8 @@ public class HttpAiClient : IAiClient
 
     private record ChatDto(
         [property: JsonPropertyName("answer")] string Answer,
-        [property: JsonPropertyName("sources")] List<SourceDto> Sources);
+        [property: JsonPropertyName("sources")] List<SourceDto> Sources,
+        [property: JsonPropertyName("provider")] string? Provider = null);
 
     private record SourceDto(
         [property: JsonPropertyName("title")] string Title,
@@ -54,7 +55,7 @@ public class HttpAiClient : IAiClient
             var res = await _http.PostAsJsonAsync("/chat", new { message }, ct);
             res.EnsureSuccessStatusCode();
             var dto = await res.Content.ReadFromJsonAsync<ChatDto>(cancellationToken: ct);
-            return new ChatAnswer(dto?.Answer ?? "", (dto?.Sources ?? new()).Select(s => new ChatSource(s.Title, s.File)).ToList());
+            return new ChatAnswer(dto?.Answer ?? "", (dto?.Sources ?? new()).Select(s => new ChatSource(s.Title, s.File)).ToList(), dto?.Provider);
         }
         catch (Exception ex)
         {

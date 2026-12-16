@@ -1,12 +1,17 @@
 """AI providers behind one interface, so local mode and cloud mode are interchangeable."""
 import json
+import logging
 import re
+import threading
+from datetime import datetime, timezone
 from typing import Protocol
 
 from .config import settings
 from .prompts import load_prompt
 from .retrieval import KnowledgeBase
 from .schemas import ChatResponse, Source, TriageRequest, TriageResult
+
+log = logging.getLogger("itg.ai")
 
 
 class AiProvider(Protocol):
@@ -57,34 +62,90 @@ class MockProvider:
                             sources=[Source(title=d.title, file=d.file) for d in docs])
 
 
-# ---------- Gemini provider: Gemini API key (local) or Vertex AI (cloud) ----
-class GeminiProvider:
-    def __init__(self) -> None:
-        from google import genai  # imported here so mock mode needs no Google packages
+# ---------- Gemini provider: Gemini API key (free, local/demo) or Vertex AI (cloud) ----
+class DailyBudget:
+    """Counts Gemini calls per UTC day so a public demo can never exhaust the free quota."""
 
+    def __init__(self, limit: int) -> None:
+        self.limit, self._day, self._used = limit, "", 0
+        self._lock = threading.Lock()
+
+    def try_take(self) -> bool:
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        with self._lock:
+            if today != self._day:
+                self._day, self._used = today, 0
+            if self._used >= self.limit:
+                return False
+            self._used += 1
+            return True
+
+
+class GeminiProvider:
+    def __init__(self, client=None) -> None:
+        if client is not None:  # tests pass a fake client
+            self.client = client
+            return
+        from google import genai  # imported here so mock mode needs no Google packages
+        from google.genai import types
+
+        options = types.HttpOptions(timeout=settings.ai_timeout_seconds * 1000)
         if settings.gcp_project:
             self.client = genai.Client(vertexai=True, project=settings.gcp_project,
-                                       location=settings.gcp_location)
+                                       location=settings.gcp_location, http_options=options)
         else:
-            self.client = genai.Client(api_key=settings.gemini_api_key)
+            self.client = genai.Client(api_key=settings.gemini_api_key, http_options=options)
 
-    def _ask(self, prompt: str) -> str:
-        return self.client.models.generate_content(model=settings.gemini_model, contents=prompt).text or ""
+    def _ask(self, prompt: str, as_json: bool = False) -> str:
+        config = {"temperature": 0.0 if as_json else 0.2}
+        if as_json:
+            config["response_mime_type"] = "application/json"
+        response = self.client.models.generate_content(
+            model=settings.gemini_model, contents=prompt, config=config)
+        return response.text or ""
 
     def triage(self, req: TriageRequest) -> TriageResult:
-        raw = self._ask(load_prompt("triage.v1.txt", title=req.title, description=req.description))
+        raw = self._ask(load_prompt("triage.v1.txt", title=req.title, description=req.description), as_json=True)
         match = re.search(r"\{.*\}", raw, re.S)
-        # Validation: if the model returns something unexpected, pydantic raises and the API falls back.
+        # Validation: if the model returns something unexpected, pydantic raises and the caller falls back.
         return TriageResult(**json.loads(match.group(0) if match else raw))
 
     def chat(self, message: str, kb: KnowledgeBase) -> ChatResponse:
         docs = kb.search(message, limit=3)
-        if not docs:
+        if not docs:  # nothing relevant to ground on: do not ask the model, do not spend quota
             return MockProvider().chat(message, kb)
         context = "\n\n".join(f"[{d.file}]\n{d.text}" for d in docs)
         answer = self._ask(load_prompt("chat.v1.txt", context=context, question=message))
-        return ChatResponse(answer=answer.strip(), sources=[Source(title=d.title, file=d.file) for d in docs])
+        return ChatResponse(answer=answer.strip(), provider="gemini",
+                            sources=[Source(title=d.title, file=d.file) for d in docs])
+
+
+class ResilientProvider:
+    """Gemini first; the mock whenever Gemini fails, times out, returns bad JSON or the daily budget is used.
+
+    The app therefore never shows an error just because the free AI quota ran out."""
+
+    def __init__(self, primary: AiProvider, budget: DailyBudget) -> None:
+        self.primary, self.budget, self.fallback = primary, budget, MockProvider()
+
+    def triage(self, req: TriageRequest) -> TriageResult:
+        if self.budget.try_take():
+            try:
+                return self.primary.triage(req)
+            except Exception as exc:
+                log.warning("Gemini triage failed, using mock: %s", exc)
+        return self.fallback.triage(req)
+
+    def chat(self, message: str, kb: KnowledgeBase) -> ChatResponse:
+        if self.budget.try_take():
+            try:
+                return self.primary.chat(message, kb)
+            except Exception as exc:
+                log.warning("Gemini chat failed, using mock: %s", exc)
+        return self.fallback.chat(message, kb)
 
 
 def get_provider() -> AiProvider:
-    return GeminiProvider() if settings.ai_provider == "gemini" else MockProvider()
+    if settings.ai_provider == "gemini":
+        return ResilientProvider(GeminiProvider(), DailyBudget(settings.ai_daily_limit))
+    return MockProvider()
