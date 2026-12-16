@@ -16,7 +16,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:8.0
 RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv \
     && rm -rf /var/lib/apt/lists/*
 RUN python3 -m venv /venv && /venv/bin/pip install --no-cache-dir \
-    fastapi==0.115.6 "uvicorn[standard]==0.34.0" pydantic==2.10.4 pydantic-settings==2.7.1 google-genai==3.10.0
+    fastapi==0.115.6 "uvicorn[standard]==0.34.0" pydantic==2.12.5 pydantic-settings==2.7.1 google-genai==3.10.0
 WORKDIR /app
 COPY --from=api /out .
 COPY --from=web /web/dist ./wwwroot
