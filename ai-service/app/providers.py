@@ -56,10 +56,10 @@ class MockProvider:
         if not docs:
             return ChatResponse(
                 answer="I could not find that in the knowledge base. Please create a ticket and an agent will help.",
-                sources=[])
-        best = docs[0]
-        return ChatResponse(answer=best.text.strip(),
-                            sources=[Source(title=d.title, file=d.file) for d in docs])
+                sources=[], provider="none")  # "none": no AI wrote this, nothing matched
+        best = kb.best_matches(message)
+        return ChatResponse(answer=best[0].text.strip(),
+                            sources=[Source(title=d.title, file=d.file) for d in best])
 
 
 # ---------- Gemini provider: Gemini API key (free, local/demo) or Vertex AI (cloud) ----
@@ -117,7 +117,7 @@ class GeminiProvider:
         context = "\n\n".join(f"[{d.file}]\n{d.text}" for d in docs)
         answer = self._ask(load_prompt("chat.v1.txt", context=context, question=message))
         return ChatResponse(answer=answer.strip(), provider="gemini",
-                            sources=[Source(title=d.title, file=d.file) for d in docs])
+                            sources=[Source(title=d.title, file=d.file) for d in kb.best_matches(message)])
 
 
 class ResilientProvider:
@@ -137,6 +137,8 @@ class ResilientProvider:
         return self.fallback.triage(req)
 
     def chat(self, message: str, kb: KnowledgeBase) -> ChatResponse:
+        if not kb.search(message, limit=1):  # nothing to answer from: no Gemini call, so no budget used
+            return self.fallback.chat(message, kb)
         if self.budget.try_take():
             try:
                 return self.primary.chat(message, kb)

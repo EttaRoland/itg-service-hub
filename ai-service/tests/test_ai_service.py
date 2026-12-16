@@ -41,7 +41,7 @@ def test_chat_admits_when_it_does_not_know():
 
 
 # ---------- Gemini provider, tested with a fake client (no key, no internet) ----------
-from app.providers import DailyBudget, GeminiProvider, ResilientProvider
+from app.providers import DailyBudget, GeminiProvider, MockProvider, ResilientProvider
 from app.retrieval import KnowledgeBase
 from app.schemas import TriageRequest
 
@@ -96,3 +96,20 @@ def test_daily_budget_stops_calls_to_gemini():
     p.chat("How do I reset my VPN?", _KB)
     assert p.chat("How do I reset my VPN?", _KB).provider == "mock"
     assert client.models.calls == 1
+
+
+def test_no_match_is_labelled_none_and_does_not_use_budget_or_gemini():
+    client = _FakeClient(text="should not be used")
+    budget = DailyBudget(1)
+    p = ResilientProvider(GeminiProvider(client=client), budget)
+    r = p.chat("What is the weather?", _KB)
+    assert r.provider == "none" and r.sources == []
+    assert client.models.calls == 0
+    assert budget.try_take()  # the one daily call is still available
+
+
+def test_sources_list_only_the_best_matching_article():
+    r = GeminiProvider(client=_FakeClient(text="Usually within 2 working days.")).chat(
+        "How long does access approval take?", _KB)
+    assert [s.file for s in r.sources] == ["request-access.md"]
+    assert [s.file for s in MockProvider().chat("How do I reset my VPN?", _KB).sources] == ["vpn-reset.md"]

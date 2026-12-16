@@ -6,3 +6,4 @@ obj/
 __pycache__/
 .pytest_cache/
 *.pyc
+PROJECT.md

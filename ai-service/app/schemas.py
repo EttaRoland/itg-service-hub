@@ -30,4 +30,4 @@ class Source(BaseModel):
 class ChatResponse(BaseModel):
     answer: str
     sources: list[Source]
-    provider: str = "mock"  # "gemini" or "mock": lets the UI show who answered
+    provider: str = "mock"  # "gemini", "mock" or "none" (no match found): lets the UI show who answered

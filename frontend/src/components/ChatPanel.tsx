@@ -36,7 +36,7 @@ export function ChatPanel() {
           <div key={i} className={`msg ${m.from}`}>
             <p>{m.text}</p>
             {m.sources && m.sources.length > 0 && <small>From: {m.sources.join(", ")}</small>}
-            {m.provider && <small> · Answered by {m.provider === "gemini" ? "Gemini" : "built-in demo AI"}</small>}
+            {m.provider && <small> · {m.provider === "gemini" ? "Answered by Gemini" : m.provider === "none" ? "No matching article found" : "Answered by custom built-in AI"}</small>}
           </div>
         ))}
       </div>

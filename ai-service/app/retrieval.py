@@ -33,9 +33,17 @@ class KnowledgeBase:
             first_line = text.splitlines()[0] if text else path.stem
             self.docs.append(Doc(path.name, first_line.lstrip("# ").strip(), text))
 
-    def search(self, query: str, limit: int = 2) -> list[Doc]:
+    def _scored(self, query: str) -> list[tuple[int, Doc]]:
         wanted = _words(query)
         scored = [(len(wanted & _words(d.title + " " + d.text)), d) for d in self.docs]
         scored = [s for s in scored if s[0] > 0]
         scored.sort(key=lambda s: s[0], reverse=True)
-        return [d for _, d in scored[:limit]]
+        return scored
+
+    def search(self, query: str, limit: int = 2) -> list[Doc]:
+        return [d for _, d in self._scored(query)[:limit]]
+
+    def best_matches(self, query: str) -> list[Doc]:
+        """Only the top-scoring article(s): used for the "From:" line, so it names what the answer is based on."""
+        scored = self._scored(query)
+        return [d for score, d in scored if score == scored[0][0]] if scored else []
